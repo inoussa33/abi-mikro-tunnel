@@ -1,0 +1,745 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Abi Mikro Tunnel — Tunnel VPN MikroTik pour WiFi Zone (Bénin)</title>
+  <style>
+    :root {
+      --bg: #070d19;
+      --panel: #0e172a;
+      --panel-2: #13203a;
+      --line: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #0ea5e9;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.14), transparent 45%), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    a { color: #38bdf8; text-decoration: none; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    header {
+      border-bottom: 1px solid var(--line);
+      background: rgba(7, 13, 25, 0.88);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
+    .brand-badge {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #04101f;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+    .nav-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    button, .btn {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #041222; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-success { background: var(--accent-2); color: #052010; }
+    .btn-outline { background: transparent; border-color: var(--line); color: var(--text); }
+    .btn-outline:hover { border-color: var(--accent); }
+    .btn-sm { padding: 7px 12px; font-size: 0.84rem; border-radius: 8px; }
+    .hero { padding: 48px 0 32px; display: grid; gap: 24px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(14, 165, 233, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #7dd3fc;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      width: fit-content;
+    }
+    h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.18; max-width: 820px; }
+    .hero p { color: var(--muted); max-width: 740px; font-size: 1.03rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h3 { margin-bottom: 8px; font-size: 1.08rem; }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    .price { font-size: 1.75rem; font-weight: 800; margin: 10px 0 4px; color: #38bdf8; }
+    .price span { font-size: 0.88rem; color: var(--muted); font-weight: 500; }
+    .section { padding: 36px 0; }
+    .section-head { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+    .billing-toggle { display: inline-flex; background: var(--panel-2); padding: 4px; border-radius: 10px; border: 1px solid var(--line); }
+    .billing-toggle button { padding: 7px 14px; border-radius: 7px; background: transparent; color: var(--muted); }
+    .billing-toggle button.active { background: var(--accent); color: #041222; }
+    .status-banner {
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+    .status-ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .status-warn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+    .status-err { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.86rem; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+    pre {
+      background: #050912;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      color: #bae6fd;
+      margin-top: 10px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+    }
+    .badge-off {
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 28px 0;
+      margin-top: 40px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .hidden { display: none !important; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 15, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px;
+      width: 100%;
+      max-width: 440px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  </style>
+  <script src="https://cdn.fedapay.com/checkout.js?v=1.1.7"></script>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <div class="brand">
+        <span class="brand-badge">AMT</span>
+        <span>Abi Mikro Tunnel</span>
+      </div>
+      <div class="nav-actions">
+        <a href="#tarifs">Tarifs</a>
+        <a href="#guide">Guide MikroTik</a>
+        <span id="userBadge" class="muted hidden"></span>
+        <button id="btnOpenAuth" class="btn btn-outline btn-sm">Connexion / Inscription</button>
+        <button id="btnLogout" class="btn btn-outline btn-sm hidden">Déconnexion</button>
+        <a id="waTopLink" class="btn btn-success btn-sm" target="_blank" rel="noopener">WhatsApp Support</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill">Bénin • SSTP &amp; WireGuard • Passerelle <code>vpn.abimikrotunnel.bj</code></div>
+      <h1>Accès distant sécurisé pour vos routeurs MikroTik et WiFi Zone</h1>
+      <p>
+        Gérez vos tunnels VPN (<code>AbiMikroTunnel-VPN</code>) sans IP publique fixe et activez vos abonnements
+        Mobile Money (MTN, Moov, Celtiis) via FedaPay. Aucun accès tunnel n'est délivré sans paiement validé.
+      </p>
+      <div id="globalAlert" class="status-banner hidden"></div>
+    </section>
+
+    <section id="dashboardSection" class="section hidden">
+      <div class="section-head">
+        <div>
+          <h2>Espace client — Tunnels MikroTik</h2>
+          <p class="muted">Quota et accès activés uniquement après confirmation de paiement <code>approved</code>.</p>
+        </div>
+        <button id="btnAddRouter" class="btn btn-primary">+ Ajouter un routeur</button>
+      </div>
+
+      <div class="grid-3" style="margin-bottom: 18px;">
+        <div class="card">
+          <div class="muted">Forfait actuel</div>
+          <h3 id="subPlanName">Aucun forfait actif</h3>
+          <div id="subStatusBadge" class="badge badge-off">Inactif</div>
+        </div>
+        <div class="card">
+          <div class="muted">Quota routeurs</div>
+          <h3 id="subQuotaText">0 / 0 routeur</h3>
+          <p class="muted" id="subExpiryText">Souscrivez un forfait pour activer vos tunnels.</p>
+        </div>
+        <div class="card">
+          <div class="muted">Serveur &amp; interface</div>
+          <h3><code>vpn.abimikrotunnel.bj</code></h3>
+          <p class="muted">Interface : <code>AbiMikroTunnel-VPN</code></p>
+        </div>
+      </div>
+
+      <div id="addRouterFormCard" class="card hidden" style="margin-bottom: 18px;">
+        <h3>Nouveau tunnel MikroTik</h3>
+        <div class="grid-3" style="margin-top: 10px;">
+          <div class="field">
+            <label for="routerName">Nom du routeur / WiFi Zone</label>
+            <input id="routerName" type="text" placeholder="Ex. WiFi-Zone-Cotonou-01" />
+          </div>
+          <div class="field">
+            <label for="routerProto">Protocole</label>
+            <select id="routerProto">
+              <option value="SSTP">SSTP (Port TCP 443)</option>
+              <option value="WireGuard">WireGuard (Port UDP 51820)</option>
+            </select>
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end;">
+            <button id="btnCreateRouter" class="btn btn-success" style="width:100%;">Générer le tunnel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Mes routeurs configurés</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Protocole</th>
+              <th>IP Tunnel</th>
+              <th>Statut</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="routersTableBody">
+            <tr><td colspan="5" class="muted">Aucun routeur configuré pour le moment.</td></tr>
+          </tbody>
+        </table>
+        <div id="mikrotikScriptBox" class="hidden">
+          <h3 style="margin-top: 16px;">Script RouterOS généré</h3>
+          <pre id="mikrotikScriptContent"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="tarifs" class="section">
+      <div class="section-head">
+        <div>
+          <h2>Offres &amp; Tarifs (FCFA)</h2>
+          <p class="muted">Paiement Mobile Money sécurisé — 2 mois offerts sur l'abonnement annuel (10 mois payés = 12 mois).</p>
+        </div>
+        <div class="billing-toggle">
+          <button id="btnMonthly" class="active" type="button">Mensuel</button>
+          <button id="btnAnnual" type="button">Annuel (-2 mois)</button>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card">
+          <h3>Starter</h3>
+          <p class="muted">1 routeur MikroTik</p>
+          <div class="price" id="priceStarter">300 FCFA <span>/ mois</span></div>
+          <p class="muted" style="margin-bottom: 14px;">Idéal pour démarrer une WiFi Zone.</p>
+          <button class="btn btn-primary" style="width:100%;" onclick="startCheckout('starter', 1)">Payer maintenant</button>
+        </div>
+
+        <div class="card">
+          <h3>Pro</h3>
+          <p class="muted">3 routeurs MikroTik</p>
+          <div class="price" id="pricePro">750 FCFA <span>/ mois</span></div>
+          <p class="muted" style="margin-bottom: 14px;">Pour plusieurs points d'accès actifs.</p>
+          <button class="btn btn-primary" style="width:100%;" onclick="startCheckout('pro', 3)">Payer maintenant</button>
+        </div>
+
+        <div class="card">
+          <h3>Business Pack 10</h3>
+          <p class="muted">10 routeurs MikroTik</p>
+          <div class="price" id="pricePack10">2 000 FCFA <span>/ mois</span></div>
+          <p class="muted" style="margin-bottom: 14px;">Pack opérateur local multi-zones.</p>
+          <button class="btn btn-primary" style="width:100%;" onclick="startCheckout('pack10', 10)">Payer maintenant</button>
+        </div>
+
+        <div class="card">
+          <h3>Sur Mesure (11–100)</h3>
+          <p class="muted">175 FCFA / routeur / mois</p>
+          <div class="price" id="priceCustomTotal">1 925 FCFA <span>/ mois</span></div>
+          <div class="field" style="margin-top: 8px;">
+            <label for="customRoutersCount">Nombre de routeurs (11 à 100)</label>
+            <input id="customRoutersCount" type="number" min="11" max="100" value="11" />
+          </div>
+          <button class="btn btn-primary" style="width:100%;" onclick="startCustomCheckout()">Payer maintenant</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="guide" class="section">
+      <div class="card">
+        <h2>Guide rapide MikroTik</h2>
+        <p class="muted" style="margin-top: 6px;">
+          Après activation de votre forfait et création du tunnel, collez le script généré dans le terminal de votre routeur MikroTik
+          (interface <code>AbiMikroTunnel-VPN</code> pointant vers <code>vpn.abimikrotunnel.bj</code>). Besoin d'aide ? Contactez le support sur
+          <a id="waGuideLink" target="_blank" rel="noopener">+229 01 97 09 28 11</a>.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+      <div><strong>Abi Mikro Tunnel</strong> — <code>vpn.abimikrotunnel.bj</code></div>
+      <div>Support WhatsApp : <a id="waFooterLink" target="_blank" rel="noopener">+229 01 97 09 28 11</a></div>
+    </div>
+  </footer>
+
+  <div id="authModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="authTitle">Connexion client</h3>
+        <button id="btnCloseAuth" class="btn btn-outline btn-sm" type="button">✕</button>
+      </div>
+      <div class="field">
+        <label for="authEmail">Adresse e-mail ou identifiant</label>
+        <input id="authEmail" type="email" placeholder="gestionnaire@exemple.bj" />
+      </div>
+      <div class="field">
+        <label for="authPassword">Mot de passe</label>
+        <input id="authPassword" type="password" placeholder="••••••••" />
+      </div>
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button id="btnSubmitLogin" class="btn btn-primary" style="flex:1;" type="button">Se connecter</button>
+        <button id="btnSubmitRegister" class="btn btn-outline" style="flex:1;" type="button">Créer un compte</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FEDAPAY_PUBLIC_KEY = 'pk_live_iGIEw2CVYy-mZamlCNc3TdqS';
+    const SUPPORT_WHATSAPP_NUMBER = '2290197092811';
+    const SUPPORT_WHATSAPP_DISPLAY = '+229 01 97 09 28 11';
+
+    let billingCycle = 'monthly';
+    let currentUser = null;
+    const memoryStore = new Map();
+
+    function storageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (_e) {
+        return memoryStore.get(key) || null;
+      }
+    }
+
+    function storageSet(key, val) {
+      try {
+        window.localStorage.setItem(key, val);
+      } catch (_e) {
+        memoryStore.set(key, val);
+      }
+    }
+
+    function waUrl(text) {
+      return `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+    }
+
+    function setupWhatsAppLinks() {
+      const defaultMsg = 'Bonjour Abi Mikro Tunnel, je souhaite de l’aide pour mon tunnel VPN MikroTik.';
+      document.getElementById('waTopLink').href = waUrl(defaultMsg);
+      document.getElementById('waGuideLink').href = waUrl(defaultMsg);
+      document.getElementById('waFooterLink').href = waUrl(defaultMsg);
+    }
+
+    function showAlert(message, type = 'warn') {
+      const el = document.getElementById('globalAlert');
+      el.textContent = message;
+      el.className = `status-banner status-${type}`;
+    }
+
+    function loadUsers() {
+      try {
+        return JSON.parse(storageGet('amt_users_v1') || '{}');
+      } catch (_e) {
+        return {};
+      }
+    }
+
+    function saveUsers(users) {
+      storageSet('amt_users_v1', JSON.stringify(users));
+    }
+
+    function persistCurrentUser() {
+      if (!currentUser) return;
+      const users = loadUsers();
+      users[currentUser.email] = currentUser;
+      saveUsers(users);
+      storageSet('amt_active_user_email', currentUser.email);
+    }
+
+    function formatFcfa(amount) {
+      return `${Number(amount).toLocaleString('fr-FR').replace(/\u202f/g, ' ')} FCFA`;
+    }
+
+    function computePlanAmount(planId, routerCount, cycle) {
+      const months = cycle === 'annual' ? 10 : 1;
+      let monthlyPrice = 300;
+      if (planId === 'starter') monthlyPrice = 300;
+      else if (planId === 'pro') monthlyPrice = 750;
+      else if (planId === 'pack10') monthlyPrice = 2000;
+      else if (planId === 'custom') {
+        const count = Math.max(11, Math.min(100, Number(routerCount) || 11));
+        monthlyPrice = count * 175;
+      }
+      return monthlyPrice * months;
+    }
+
+    function updatePricingUI() {
+      const suffix = billingCycle === 'annual' ? '/ an (10 mois)' : '/ mois';
+      document.getElementById('priceStarter').innerHTML = `${formatFcfa(computePlanAmount('starter', 1, billingCycle))} <span>${suffix}</span>`;
+      document.getElementById('pricePro').innerHTML = `${formatFcfa(computePlanAmount('pro', 3, billingCycle))} <span>${suffix}</span>`;
+      document.getElementById('pricePack10').innerHTML = `${formatFcfa(computePlanAmount('pack10', 10, billingCycle))} <span>${suffix}</span>`;
+
+      const customCount = Math.max(11, Math.min(100, Number(document.getElementById('customRoutersCount').value) || 11));
+      document.getElementById('priceCustomTotal').innerHTML = `${formatFcfa(computePlanAmount('custom', customCount, billingCycle))} <span>${suffix}</span>`;
+    }
+
+    function hasActiveSubscription(user) {
+      if (!user || !user.subscription) return false;
+      if (user.subscription.status !== 'approved') return false;
+      if (!user.subscription.expiresAt) return false;
+      return new Date(user.subscription.expiresAt).getTime() > Date.now();
+    }
+
+    function renderDashboard() {
+      const dash = document.getElementById('dashboardSection');
+      const userBadge = document.getElementById('userBadge');
+      const btnOpenAuth = document.getElementById('btnOpenAuth');
+      const btnLogout = document.getElementById('btnLogout');
+
+      if (!currentUser) {
+        dash.classList.add('hidden');
+        userBadge.classList.add('hidden');
+        btnOpenAuth.classList.remove('hidden');
+        btnLogout.classList.add('hidden');
+        return;
+      }
+
+      dash.classList.remove('hidden');
+      userBadge.textContent = currentUser.email;
+      userBadge.classList.remove('hidden');
+      btnOpenAuth.classList.add('hidden');
+      btnLogout.classList.remove('hidden');
+
+      const active = hasActiveSubscription(currentUser);
+      const routers = Array.isArray(currentUser.routers) ? currentUser.routers : [];
+      const quota = active ? Number(currentUser.subscription.routerCount || 0) : 0;
+
+      document.getElementById('subPlanName').textContent = active
+        ? `${currentUser.subscription.planName} (${currentUser.subscription.billingCycle === 'annual' ? 'Annuel' : 'Mensuel'})`
+        : 'Aucun forfait actif';
+
+      const statusBadge = document.getElementById('subStatusBadge');
+      if (active) {
+        statusBadge.textContent = 'Actif (Payé)';
+        statusBadge.className = 'badge';
+        document.getElementById('subExpiryText').textContent = `Expire le ${new Date(currentUser.subscription.expiresAt).toLocaleDateString('fr-FR')}`;
+      } else {
+        statusBadge.textContent = 'Aucun abonnement actif';
+        statusBadge.className = 'badge badge-off';
+        document.getElementById('subExpiryText').textContent = 'Aucun paiement approuvé : création de tunnel bloquée.';
+      }
+
+      document.getElementById('subQuotaText').textContent = `${routers.length} / ${quota} routeur(s)`;
+
+      const tbody = document.getElementById('routersTableBody');
+      if (!routers.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">Aucun routeur configuré pour le moment.</td></tr>';
+      } else {
+        tbody.innerHTML = routers.map((r, idx) => `
+          <tr>
+            <td><strong>${escapeHtml(r.name)}</strong></td>
+            <td>${escapeHtml(r.protocol)}</td>
+            <td><code>${escapeHtml(r.tunnelIp)}</code></td>
+            <td><span class="badge">${active ? 'Autorisé' : 'Suspendu'}</span></td>
+            <td><button class="btn btn-outline btn-sm" type="button" onclick="showRouterScript(${idx})">Script</button></td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function activateSubscriptionAfterApproval(planId, routerCount, amount, txId) {
+      if (!currentUser) return;
+      const names = {
+        starter: 'Starter',
+        pro: 'Pro',
+        pack10: 'Business Pack 10',
+        custom: `Sur Mesure (${routerCount} routeurs)`
+      };
+      const days = billingCycle === 'annual' ? 365 : 30;
+      currentUser.subscription = {
+        status: 'approved',
+        planId,
+        planName: names[planId] || planId,
+        routerCount: Number(routerCount),
+        billingCycle,
+        amount,
+        transactionId: txId || null,
+        activatedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + days * 86400000).toISOString()
+      };
+      persistCurrentUser();
+      renderDashboard();
+      showAlert(`Abonnement ${currentUser.subscription.planName} activé après paiement approuvé (${formatFcfa(amount)}).`, 'ok');
+    }
+
+    function startCheckout(planId, routerCount) {
+      if (!currentUser) {
+        document.getElementById('authModal').classList.remove('hidden');
+        showAlert('Connectez-vous ou créez un compte avant de lancer un paiement FedaPay.', 'warn');
+        return;
+      }
+
+      const amount = computePlanAmount(planId, routerCount, billingCycle);
+      const description = `Abi Mikro Tunnel — ${planId.toUpperCase()} (${routerCount} routeur(s), ${billingCycle})`;
+
+      if (!window.FedaPay || typeof window.FedaPay.init !== 'function') {
+        showAlert('Le module FedaPay Checkout ne s’est pas chargé. Vérifiez votre connexion internet.', 'err');
+        return;
+      }
+
+      window.FedaPay.init({
+        public_key: FEDAPAY_PUBLIC_KEY,
+        transaction: {
+          amount,
+          description,
+          custom_metadata: {
+            userId: currentUser.email,
+            planId,
+            routerCount,
+            billingCycle
+          }
+        },
+        onComplete: function (result) {
+          const tx = result && (result.transaction || result);
+          const status = tx && tx.status;
+          if (status === 'approved') {
+            activateSubscriptionAfterApproval(planId, routerCount, amount, tx.id || null);
+          } else {
+            showAlert('Paiement non validé ou annulé : aucun abonnement n’a été activé.', 'warn');
+          }
+        }
+      });
+    }
+
+    function startCustomCheckout() {
+      const count = Math.max(11, Math.min(100, Number(document.getElementById('customRoutersCount').value) || 11));
+      document.getElementById('customRoutersCount').value = count;
+      updatePricingUI();
+      startCheckout('custom', count);
+    }
+
+    function showRouterScript(index) {
+      if (!currentUser || !Array.isArray(currentUser.routers) || !currentUser.routers[index]) return;
+      const r = currentUser.routers[index];
+      const script = [
+        `# Abi Mikro Tunnel — Configuration ${r.name}`,
+        `/interface sstp-client add name="AbiMikroTunnel-VPN" connect-to=vpn.abimikrotunnel.bj disabled=no`
+      ].join('\n');
+      document.getElementById('mikrotikScriptContent').textContent = script;
+      document.getElementById('mikrotikScriptBox').classList.remove('hidden');
+    }
+
+    document.getElementById('btnMonthly').addEventListener('click', () => {
+      billingCycle = 'monthly';
+      document.getElementById('btnMonthly').classList.add('active');
+      document.getElementById('btnAnnual').classList.remove('active');
+      updatePricingUI();
+    });
+
+    document.getElementById('btnAnnual').addEventListener('click', () => {
+      billingCycle = 'annual';
+      document.getElementById('btnAnnual').classList.add('active');
+      document.getElementById('btnMonthly').classList.remove('active');
+      updatePricingUI();
+    });
+
+    document.getElementById('customRoutersCount').addEventListener('input', updatePricingUI);
+
+    document.getElementById('btnOpenAuth').addEventListener('click', () => {
+      document.getElementById('authModal').classList.remove('hidden');
+    });
+
+    document.getElementById('btnCloseAuth').addEventListener('click', () => {
+      document.getElementById('authModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnSubmitRegister').addEventListener('click', () => {
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      if (!email || !password) {
+        showAlert('Renseignez un e-mail et un mot de passe.', 'err');
+        return;
+      }
+      const users = loadUsers();
+      if (users[email]) {
+        showAlert('Ce compte existe déjà. Cliquez sur « Se connecter ».', 'warn');
+        return;
+      }
+      users[email] = {
+        email,
+        password,
+        subscription: null,
+        routers: []
+      };
+      saveUsers(users);
+      currentUser = users[email];
+      storageSet('amt_active_user_email', email);
+      document.getElementById('authModal').classList.add('hidden');
+      renderDashboard();
+      showAlert('Compte créé sans abonnement actif. Choisissez un forfait pour activer un tunnel.', 'warn');
+    });
+
+    document.getElementById('btnSubmitLogin').addEventListener('click', () => {
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const users = loadUsers();
+      if (!users[email] || users[email].password !== password) {
+        showAlert('Identifiants incorrects.', 'err');
+        return;
+      }
+      currentUser = users[email];
+      storageSet('amt_active_user_email', email);
+      document.getElementById('authModal').classList.add('hidden');
+      renderDashboard();
+      showAlert('Connexion réussie.', 'ok');
+    });
+
+    document.getElementById('btnLogout').addEventListener('click', () => {
+      currentUser = null;
+      storageSet('amt_active_user_email', '');
+      document.getElementById('mikrotikScriptBox').classList.add('hidden');
+      renderDashboard();
+    });
+
+    document.getElementById('btnAddRouter').addEventListener('click', () => {
+      if (!hasActiveSubscription(currentUser)) {
+        showAlert('Aucun abonnement payé et actif : impossible d’ajouter un routeur. Choisissez d’abord un forfait ci-dessous.', 'err');
+        document.getElementById('tarifs').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      const quota = Number(currentUser.subscription.routerCount || 0);
+      const routers = Array.isArray(currentUser.routers) ? currentUser.routers : [];
+      if (routers.length >= quota) {
+        showAlert(`Quota atteint (${routers.length}/${quota} routeur(s)). Passez à un forfait supérieur.`, 'warn');
+        return;
+      }
+      document.getElementById('addRouterFormCard').classList.toggle('hidden');
+    });
+
+    document.getElementById('btnCreateRouter').addEventListener('click', () => {
+      if (!hasActiveSubscription(currentUser)) {
+        showAlert('Accès refusé : aucun abonnement actif.', 'err');
+        return;
+      }
+      const nameInput = document.getElementById('routerName');
+      const name = nameInput.value.trim();
+      const protocol = document.getElementById('routerProto').value;
+      if (!name) {
+        showAlert('Donnez un nom à votre routeur MikroTik.', 'warn');
+        return;
+      }
+      const routers = Array.isArray(currentUser.routers) ? currentUser.routers : [];
+      const quota = Number(currentUser.subscription.routerCount || 0);
+      if (routers.length >= quota) {
+        showAlert('Quota de routeurs atteint pour votre forfait.', 'warn');
+        return;
+      }
+      const tunnelIp = `10.200.${Math.floor(1 + Math.random() * 250)}.${Math.floor(2 + Math.random() * 250)}`;
+      routers.push({ name, protocol, tunnelIp });
+      currentUser.routers = routers;
+      persistCurrentUser();
+      nameInput.value = '';
+      document.getElementById('addRouterFormCard').classList.add('hidden');
+      renderDashboard();
+      showRouterScript(routers.length - 1);
+      showAlert(`Tunnel créé pour ${name} sur vpn.abimikrotunnel.bj.`, 'ok');
+    });
+
+    setupWhatsAppLinks();
+    updatePricingUI();
+
+    const savedEmail = storageGet('amt_active_user_email');
+    if (savedEmail) {
+      const users = loadUsers();
+      if (users[savedEmail]) {
+        currentUser = users[savedEmail];
+        renderDashboard();
+      }
+    }
+  </script>
+</body>
+</html>
