@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
@@ -356,7 +356,7 @@
         <button id="btnCloseAuth" class="btn btn-outline btn-sm" type="button">✕</button>
       </div>
       <div class="field">
-        <label for="authEmail">Adresse e-mail ou identifiant</label>
+        <label for="authEmail">Adresse e-mail</label>
         <input id="authEmail" type="email" placeholder="gestionnaire@exemple.bj" />
       </div>
       <div class="field">
@@ -373,26 +373,17 @@
   <script>
     const FEDAPAY_PUBLIC_KEY = 'pk_live_iGIEw2CVYy-mZamlCNc3TdqS';
     const SUPPORT_WHATSAPP_NUMBER = '2290197092811';
-    const SUPPORT_WHATSAPP_DISPLAY = '+229 01 97 09 28 11';
 
     let billingCycle = 'monthly';
     let currentUser = null;
     const memoryStore = new Map();
 
     function storageGet(key) {
-      try {
-        return window.localStorage.getItem(key);
-      } catch (_e) {
-        return memoryStore.get(key) || null;
-      }
+      try { return window.localStorage.getItem(key); } catch (_e) { return memoryStore.get(key) || null; }
     }
 
     function storageSet(key, val) {
-      try {
-        window.localStorage.setItem(key, val);
-      } catch (_e) {
-        memoryStore.set(key, val);
-      }
+      try { window.localStorage.setItem(key, val); } catch (_e) { memoryStore.set(key, val); }
     }
 
     function waUrl(text) {
@@ -410,14 +401,11 @@
       const el = document.getElementById('globalAlert');
       el.textContent = message;
       el.className = `status-banner status-${type}`;
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function loadUsers() {
-      try {
-        return JSON.parse(storageGet('amt_users_v1') || '{}');
-      } catch (_e) {
-        return {};
-      }
+      try { return JSON.parse(storageGet('amt_users_v1') || '{}'); } catch (_e) { return {}; }
     }
 
     function saveUsers(users) {
@@ -505,241 +493,4 @@
         document.getElementById('subExpiryText').textContent = 'Aucun paiement approuvé : création de tunnel bloquée.';
       }
 
-      document.getElementById('subQuotaText').textContent = `${routers.length} / ${quota} routeur(s)`;
-
-      const tbody = document.getElementById('routersTableBody');
-      if (!routers.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="muted">Aucun routeur configuré pour le moment.</td></tr>';
-      } else {
-        tbody.innerHTML = routers.map((r, idx) => `
-          <tr>
-            <td><strong>${escapeHtml(r.name)}</strong></td>
-            <td>${escapeHtml(r.protocol)}</td>
-            <td><code>${escapeHtml(r.tunnelIp)}</code></td>
-            <td><span class="badge">${active ? 'Autorisé' : 'Suspendu'}</span></td>
-            <td><button class="btn btn-outline btn-sm" type="button" onclick="showRouterScript(${idx})">Script</button></td>
-          </tr>
-        `).join('');
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function activateSubscriptionAfterApproval(planId, routerCount, amount, txId) {
-      if (!currentUser) return;
-      const names = {
-        starter: 'Starter',
-        pro: 'Pro',
-        pack10: 'Business Pack 10',
-        custom: `Sur Mesure (${routerCount} routeurs)`
-      };
-      const days = billingCycle === 'annual' ? 365 : 30;
-      currentUser.subscription = {
-        status: 'approved',
-        planId,
-        planName: names[planId] || planId,
-        routerCount: Number(routerCount),
-        billingCycle,
-        amount,
-        transactionId: txId || null,
-        activatedAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + days * 86400000).toISOString()
-      };
-      persistCurrentUser();
-      renderDashboard();
-      showAlert(`Abonnement ${currentUser.subscription.planName} activé après paiement approuvé (${formatFcfa(amount)}).`, 'ok');
-    }
-
-    function startCheckout(planId, routerCount) {
-      if (!currentUser) {
-        document.getElementById('authModal').classList.remove('hidden');
-        showAlert('Connectez-vous ou créez un compte avant de lancer un paiement FedaPay.', 'warn');
-        return;
-      }
-
-      const amount = computePlanAmount(planId, routerCount, billingCycle);
-      const description = `Abi Mikro Tunnel — ${planId.toUpperCase()} (${routerCount} routeur(s), ${billingCycle})`;
-
-      if (!window.FedaPay || typeof window.FedaPay.init !== 'function') {
-        showAlert('Le module FedaPay Checkout ne s’est pas chargé. Vérifiez votre connexion internet.', 'err');
-        return;
-      }
-
-      window.FedaPay.init({
-        public_key: FEDAPAY_PUBLIC_KEY,
-        transaction: {
-          amount,
-          description,
-          custom_metadata: {
-            userId: currentUser.email,
-            planId,
-            routerCount,
-            billingCycle
-          }
-        },
-        onComplete: function (result) {
-          const tx = result && (result.transaction || result);
-          const status = tx && tx.status;
-          if (status === 'approved') {
-            activateSubscriptionAfterApproval(planId, routerCount, amount, tx.id || null);
-          } else {
-            showAlert('Paiement non validé ou annulé : aucun abonnement n’a été activé.', 'warn');
-          }
-        }
-      });
-    }
-
-    function startCustomCheckout() {
-      const count = Math.max(11, Math.min(100, Number(document.getElementById('customRoutersCount').value) || 11));
-      document.getElementById('customRoutersCount').value = count;
-      updatePricingUI();
-      startCheckout('custom', count);
-    }
-
-    function showRouterScript(index) {
-      if (!currentUser || !Array.isArray(currentUser.routers) || !currentUser.routers[index]) return;
-      const r = currentUser.routers[index];
-      const script = [
-        `# Abi Mikro Tunnel — Configuration ${r.name}`,
-        `/interface sstp-client add name="AbiMikroTunnel-VPN" connect-to=vpn.abimikrotunnel.bj disabled=no`
-      ].join('\n');
-      document.getElementById('mikrotikScriptContent').textContent = script;
-      document.getElementById('mikrotikScriptBox').classList.remove('hidden');
-    }
-
-    document.getElementById('btnMonthly').addEventListener('click', () => {
-      billingCycle = 'monthly';
-      document.getElementById('btnMonthly').classList.add('active');
-      document.getElementById('btnAnnual').classList.remove('active');
-      updatePricingUI();
-    });
-
-    document.getElementById('btnAnnual').addEventListener('click', () => {
-      billingCycle = 'annual';
-      document.getElementById('btnAnnual').classList.add('active');
-      document.getElementById('btnMonthly').classList.remove('active');
-      updatePricingUI();
-    });
-
-    document.getElementById('customRoutersCount').addEventListener('input', updatePricingUI);
-
-    document.getElementById('btnOpenAuth').addEventListener('click', () => {
-      document.getElementById('authModal').classList.remove('hidden');
-    });
-
-    document.getElementById('btnCloseAuth').addEventListener('click', () => {
-      document.getElementById('authModal').classList.add('hidden');
-    });
-
-    document.getElementById('btnSubmitRegister').addEventListener('click', () => {
-      const email = document.getElementById('authEmail').value.trim().toLowerCase();
-      const password = document.getElementById('authPassword').value;
-      if (!email || !password) {
-        showAlert('Renseignez un e-mail et un mot de passe.', 'err');
-        return;
-      }
-      const users = loadUsers();
-      if (users[email]) {
-        showAlert('Ce compte existe déjà. Cliquez sur « Se connecter ».', 'warn');
-        return;
-      }
-      users[email] = {
-        email,
-        password,
-        subscription: null,
-        routers: []
-      };
-      saveUsers(users);
-      currentUser = users[email];
-      storageSet('amt_active_user_email', email);
-      document.getElementById('authModal').classList.add('hidden');
-      renderDashboard();
-      showAlert('Compte créé sans abonnement actif. Choisissez un forfait pour activer un tunnel.', 'warn');
-    });
-
-    document.getElementById('btnSubmitLogin').addEventListener('click', () => {
-      const email = document.getElementById('authEmail').value.trim().toLowerCase();
-      const password = document.getElementById('authPassword').value;
-      const users = loadUsers();
-      if (!users[email] || users[email].password !== password) {
-        showAlert('Identifiants incorrects.', 'err');
-        return;
-      }
-      currentUser = users[email];
-      storageSet('amt_active_user_email', email);
-      document.getElementById('authModal').classList.add('hidden');
-      renderDashboard();
-      showAlert('Connexion réussie.', 'ok');
-    });
-
-    document.getElementById('btnLogout').addEventListener('click', () => {
-      currentUser = null;
-      storageSet('amt_active_user_email', '');
-      document.getElementById('mikrotikScriptBox').classList.add('hidden');
-      renderDashboard();
-    });
-
-    document.getElementById('btnAddRouter').addEventListener('click', () => {
-      if (!hasActiveSubscription(currentUser)) {
-        showAlert('Aucun abonnement payé et actif : impossible d’ajouter un routeur. Choisissez d’abord un forfait ci-dessous.', 'err');
-        document.getElementById('tarifs').scrollIntoView({ behavior: 'smooth' });
-        return;
-      }
-      const quota = Number(currentUser.subscription.routerCount || 0);
-      const routers = Array.isArray(currentUser.routers) ? currentUser.routers : [];
-      if (routers.length >= quota) {
-        showAlert(`Quota atteint (${routers.length}/${quota} routeur(s)). Passez à un forfait supérieur.`, 'warn');
-        return;
-      }
-      document.getElementById('addRouterFormCard').classList.toggle('hidden');
-    });
-
-    document.getElementById('btnCreateRouter').addEventListener('click', () => {
-      if (!hasActiveSubscription(currentUser)) {
-        showAlert('Accès refusé : aucun abonnement actif.', 'err');
-        return;
-      }
-      const nameInput = document.getElementById('routerName');
-      const name = nameInput.value.trim();
-      const protocol = document.getElementById('routerProto').value;
-      if (!name) {
-        showAlert('Donnez un nom à votre routeur MikroTik.', 'warn');
-        return;
-      }
-      const routers = Array.isArray(currentUser.routers) ? currentUser.routers : [];
-      const quota = Number(currentUser.subscription.routerCount || 0);
-      if (routers.length >= quota) {
-        showAlert('Quota de routeurs atteint pour votre forfait.', 'warn');
-        return;
-      }
-      const tunnelIp = `10.200.${Math.floor(1 + Math.random() * 250)}.${Math.floor(2 + Math.random() * 250)}`;
-      routers.push({ name, protocol, tunnelIp });
-      currentUser.routers = routers;
-      persistCurrentUser();
-      nameInput.value = '';
-      document.getElementById('addRouterFormCard').classList.add('hidden');
-      renderDashboard();
-      showRouterScript(routers.length - 1);
-      showAlert(`Tunnel créé pour ${name} sur vpn.abimikrotunnel.bj.`, 'ok');
-    });
-
-    setupWhatsAppLinks();
-    updatePricingUI();
-
-    const savedEmail = storageGet('amt_active_user_email');
-    if (savedEmail) {
-      const users = loadUsers();
-      if (users[savedEmail]) {
-        currentUser = users[savedEmail];
-        renderDashboard();
-      }
-    }
-  </script>
-</body>
-</html>
+      document.getElementById('subQuotaText').textCon
